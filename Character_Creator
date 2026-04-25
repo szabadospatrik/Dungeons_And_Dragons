@@ -1,0 +1,72 @@
+pipeline {
+    agent any
+
+    environment {
+        // Define a placeholder for the JSON file
+        JSON_FILE = 'dnd_character.json'
+    }
+
+    stages {
+        stage('Prompt for Character Details') {
+            steps {
+                script {
+                    // Ask for character details and email address
+                    def characterDetails = input(
+                        message: 'Please provide your D&D character details and email address',
+                        parameters: [
+                            string(name: 'CharacterName', defaultValue: '', description: 'Character Name'),
+                            string(name: 'Race', defaultValue: '', description: 'Race'),
+                            string(name: 'Class', defaultValue: '', description: 'Class'),
+                            string(name: 'Level', defaultValue: '', description: 'Level'),
+                            string(name: 'Background', defaultValue: '', description: 'Background'),
+                            string(name: 'Alignment', defaultValue: '', description: 'Alignment'),
+                            string(name: 'RecipientEmail', defaultValue: '', description: 'Email address to send the JSON file to')
+                        ]
+                    )
+
+                    // Extract user input from the map
+                    def characterData = [
+                        'name'      : characterDetails['CharacterName'],
+                        'race'      : characterDetails['Race'],
+                        'class'     : characterDetails['Class'],
+                        'level'     : characterDetails['Level'],
+                        'background': characterDetails['Background'],
+                        'alignment' : characterDetails['Alignment']
+                    ]
+
+                    // Write the character data to a JSON file
+                    writeJSON(file: JSON_FILE, json: characterData)
+
+                    // Extract recipient email from the input
+                    recipientEmail = characterDetails['RecipientEmail']  // Declare outside of the script block
+                }
+            }
+        }
+
+        stage('Send Email with JSON File') {
+            steps {
+                script {
+                    // Send the email with the JSON file as attachment
+                    emailext(
+                        subject: 'Your D&D Character Details',
+                        body: '''Hello,
+
+Your D&D character details have been saved successfully.
+
+Best,
+Your Jenkins Pipeline''',
+                        to: recipientEmail,  // Use the user-provided email address
+                        attachmentsPattern: JSON_FILE
+                    )
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            // Clean up the JSON file after the job is done
+            deleteFile(JSON_FILE)
+        }
+    }
+}
